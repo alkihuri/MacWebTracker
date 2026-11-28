@@ -1,18 +1,23 @@
 """Command-line entry point for device management and the DNS engine."""
 
 import argparse
+import getpass
 import signal
 import sqlite3
 import threading
+from datetime import date
 from pathlib import Path
 
 from core.config import load_config
+from core.csv_exporter import CsvExporter
 from core.device_manager import DeviceManager
 from core.dns_cache import DnsCache
 from core.dns_forwarder import DnsForwarder
 from core.dns_server import DnsServer, DnsServerConfig
 from core.event_processor import EventProcessor
 from core.logging_config import configure_logging
+from core.network_discovery import NetworkDiscovery
+from core.retention import RetentionPolicy
 from core.storage import Storage
 
 
@@ -44,6 +49,28 @@ def build_parser() -> argparse.ArgumentParser:
     disable.add_argument("device_id", type=int)
     commands.add_parser(
         "serve-dns", help="run the DNS forwarder/server until interrupted"
+    )
+    commands.add_parser(
+        "discover-devices",
+        help="refresh registered devices' IPs from the OS ARP cache",
+    )
+    commands.add_parser(
+        "set-dashboard-password",
+        help="set (or change) the dashboard login password",
+    )
+    export_csv = commands.add_parser(
+        "export-csv", help="export recorded DNS events as CSV"
+    )
+    export_csv.add_argument(
+        "scope", choices=["today", "week", "device", "domain", "all"]
+    )
+    export_csv.add_argument("--device-id", type=int)
+    export_csv.add_argument("--domain")
+    commands.add_parser(
+        "cleanup", help="apply raw/aggregated data retention policies now"
+    )
+    commands.add_parser(
+        "serve-dashboard", help="run the Flask dashboard until interrupted"
     )
     return parser
 
@@ -98,6 +125,21 @@ def _run_dns_server(config_path: str, database: str | None) -> int:
     return 0
 
 
+def _run_dashboard(config_path: str, database: str | None) -> int:
+    app_config = load_config(config_path)
+    configure_logging(app_config.log_directory)
+    storage = Storage(Path(database or app_config.database))
+    from dashboard.app import create_app
+
+    app = create_app(app_config, storage=storage)
+    print(
+        f"Dashboard listening on http://{app_config.dashboard_host}:"
+        f"{app_config.dashboard_port}. Press Ctrl+C to stop."
+    )
+    app.run(host=app_config.dashboard_host, port=app_config.dashboard_port)
+    return 0
+
+
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
@@ -109,9 +151,13 @@ def main() -> int:
             parser.error(str(error))
             return 2
 
+    if args.command == "serve-dashboard":
+        return _run_dashboard(args.config, args.database)
+
     logger = configure_logging()
     try:
-        database = args.database or load_config(args.config).database
+        app_config = load_config(args.config)
+        database = args.database or app_config.database
         storage = Storage(Path(database))
         devices = DeviceManager(storage)
         if args.command == "add-device":
@@ -132,6 +178,53 @@ def main() -> int:
             if not devices.enable(args.device_id, enabled):
                 parser.error(f"device {args.device_id} does not exist")
             print(f"Monitoring {'enabled' if enabled else 'disabled'}.")
+        elif args.command == "discover-devices":
+            discovery = NetworkDiscovery(devices)
+            updated = discovery.refresh_known_devices()
+            if not updated:
+                print("No registered device IPs changed.")
+            for change in updated:
+                print(
+                    f'{change["name"]} ({change["mac"]}): '
+                    f'{change["previous_ip"]} -> {change["current_ip"]}'
+                )
+        elif args.command == "set-dashboard-password":
+            from dashboard.auth import set_dashboard_password
+
+            password = getpass.getpass("New dashboard password: ")
+            confirm = getpass.getpass("Confirm password: ")
+            if password != confirm:
+                parser.error("passwords do not match")
+            set_dashboard_password(storage, password)
+            print("Dashboard password updated.")
+        elif args.command == "export-csv":
+            exporter = CsvExporter(storage, app_config.csv_directory)
+            if args.scope == "today":
+                path = exporter.export_day(date.today())
+            elif args.scope == "week":
+                path = exporter.export_week(date.today())
+            elif args.scope == "device":
+                if args.device_id is None:
+                    parser.error("--device-id is required for scope 'device'")
+                path = exporter.export_device(args.device_id)
+            elif args.scope == "domain":
+                if not args.domain:
+                    parser.error("--domain is required for scope 'domain'")
+                path = exporter.export_domain(args.domain)
+            else:
+                path = exporter.export_all()
+            print(f"Exported CSV to {path}")
+        elif args.command == "cleanup":
+            retention = RetentionPolicy(
+                storage,
+                raw_retention_days=app_config.raw_retention_days,
+                stats_retention_days=app_config.stats_retention_days,
+            )
+            result = retention.run()
+            print(
+                f"Removed {result['dns_events_removed']} raw events and "
+                f"{result['domain_stats_removed']} stale domain stats."
+            )
         else:
             print(f"Database initialized at {Path(database)}")
         return 0

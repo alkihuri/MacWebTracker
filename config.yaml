@@ -14,6 +14,13 @@ dns:
 
 storage:
   database: "data/tracker.db"
+  csv_directory: "data/exports"
+  raw_retention_days: 7
+  stats_retention_days: 90
 
 logging:
   directory: "logs"
+
+dashboard:
+  host: "127.0.0.1"
+  port: 5000

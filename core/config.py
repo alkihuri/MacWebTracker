@@ -21,7 +21,12 @@ class AppConfig:
     cache_ttl: int
     cache_size: int
     database: str
+    csv_directory: str
+    raw_retention_days: int
+    stats_retention_days: int
     log_directory: str
+    dashboard_host: str
+    dashboard_port: int
 
 
 _DEFAULTS: dict = {
@@ -41,9 +46,16 @@ _DEFAULTS: dict = {
     },
     "storage": {
         "database": "data/tracker.db",
+        "csv_directory": "data/exports",
+        "raw_retention_days": 7,
+        "stats_retention_days": 90,
     },
     "logging": {
         "directory": "logs",
+    },
+    "dashboard": {
+        "host": "127.0.0.1",
+        "port": 5000,
     },
 }
 
@@ -83,5 +95,10 @@ def load_config(path: str | Path = "config.yaml") -> AppConfig:
         cache_ttl=int(dns["cache_ttl"]),
         cache_size=int(dns["cache_size"]),
         database=str(merged["storage"]["database"]),
+        csv_directory=str(merged["storage"]["csv_directory"]),
+        raw_retention_days=int(merged["storage"]["raw_retention_days"]),
+        stats_retention_days=int(merged["storage"]["stats_retention_days"]),
         log_directory=str(merged["logging"]["directory"]),
+        dashboard_host=str(merged["dashboard"]["host"]),
+        dashboard_port=int(merged["dashboard"]["port"]),
     )

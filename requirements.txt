@@ -1,2 +1,4 @@
 dnslib==0.9.25
 PyYAML==6.0.1
+Flask==3.0.3
+Werkzeug==3.0.6

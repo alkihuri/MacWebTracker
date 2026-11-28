@@ -210,12 +210,165 @@ class Storage:
     def cleanup_events(self, retention_days: int = 7) -> int:
         if retention_days < 1:
             raise ValueError("retention_days must be positive")
-        cutoff = datetime.now(timezone.utc).timestamp() - retention_days * 86400
-        cutoff_time = datetime.fromtimestamp(cutoff, timezone.utc).isoformat(
-            timespec="seconds"
-        )
+        cutoff_time = self._cutoff_timestamp(retention_days)
         with self._connect() as connection:
             cursor = connection.execute(
                 "DELETE FROM dns_events WHERE timestamp < ?", (cutoff_time,)
             )
             return cursor.rowcount
+
+    def cleanup_domain_stats(self, retention_days: int = 90) -> int:
+        if retention_days < 1:
+            raise ValueError("retention_days must be positive")
+        cutoff_time = self._cutoff_timestamp(retention_days)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM domain_stats WHERE last_seen < ?", (cutoff_time,)
+            )
+            return cursor.rowcount
+
+    @staticmethod
+    def _cutoff_timestamp(retention_days: int) -> str:
+        cutoff = datetime.now(timezone.utc).timestamp() - retention_days * 86400
+        return datetime.fromtimestamp(cutoff, timezone.utc).isoformat(
+            timespec="seconds"
+        )
+
+    def get_device_by_mac(self, mac: str) -> dict[str, object] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM devices WHERE mac = ?", (self._normalize_mac(mac),)
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def get_setting(self, key: str, default: str | None = None) -> str | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT value FROM settings WHERE key = ?", (key,)
+            ).fetchone()
+            return row["value"] if row is not None else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
+
+    def delete_setting(self, key: str) -> None:
+        with self._connect() as connection:
+            connection.execute("DELETE FROM settings WHERE key = ?", (key,))
+
+    def list_events(
+        self,
+        *,
+        device_id: int | None = None,
+        domain: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, object]]:
+        query = [
+            """
+            SELECT dns_events.id, dns_events.timestamp, dns_events.client_ip,
+                   dns_events.domain, dns_events.query_type,
+                   dns_events.response_status, devices.name AS device_name,
+                   devices.mac AS device_mac
+            FROM dns_events
+            JOIN devices ON devices.id = dns_events.device_id
+            WHERE 1 = 1
+            """
+        ]
+        params: list[object] = []
+        if device_id is not None:
+            query.append("AND dns_events.device_id = ?")
+            params.append(device_id)
+        if domain is not None:
+            query.append("AND dns_events.domain = ?")
+            params.append(domain)
+        if since is not None:
+            query.append("AND dns_events.timestamp >= ?")
+            params.append(since)
+        if until is not None:
+            query.append("AND dns_events.timestamp < ?")
+            params.append(until)
+        query.append("ORDER BY dns_events.timestamp DESC")
+        if limit is not None:
+            query.append("LIMIT ?")
+            params.append(limit)
+
+        with self._connect() as connection:
+            rows = connection.execute(" ".join(query), params).fetchall()
+            return [dict(row) for row in rows]
+
+    def count_events_since(self, since: str) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS n FROM dns_events WHERE timestamp >= ?",
+                (since,),
+            ).fetchone()
+            return int(row["n"])
+
+    def count_unique_domains_since(self, since: str) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(DISTINCT domain) AS n FROM dns_events "
+                "WHERE timestamp >= ?",
+                (since,),
+            ).fetchone()
+            return int(row["n"])
+
+    def count_enabled_devices(self) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS n FROM devices WHERE enabled = 1"
+            ).fetchone()
+            return int(row["n"])
+
+    def hourly_event_counts(self, since: str, until: str) -> list[dict[str, object]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT substr(timestamp, 1, 13) AS hour, COUNT(*) AS count
+                FROM dns_events
+                WHERE timestamp >= ? AND timestamp < ?
+                GROUP BY hour
+                ORDER BY hour
+                """,
+                (since, until),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def top_domains(
+        self, *, limit: int = 10, device_id: int | None = None
+    ) -> list[dict[str, object]]:
+        query = [
+            "SELECT domain, SUM(request_count) AS requests, "
+            "MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen "
+            "FROM domain_stats WHERE 1 = 1"
+        ]
+        params: list[object] = []
+        if device_id is not None:
+            query.append("AND device_id = ?")
+            params.append(device_id)
+        query.append("GROUP BY domain ORDER BY requests DESC LIMIT ?")
+        params.append(limit)
+        with self._connect() as connection:
+            rows = connection.execute(" ".join(query), params).fetchall()
+            return [dict(row) for row in rows]
+
+    def device_activity_counts(self) -> list[dict[str, object]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT devices.id, devices.name, COUNT(dns_events.id) AS requests
+                FROM devices
+                LEFT JOIN dns_events ON dns_events.device_id = devices.id
+                GROUP BY devices.id
+                ORDER BY requests DESC
+                """
+            ).fetchall()
+            return [dict(row) for row in rows]

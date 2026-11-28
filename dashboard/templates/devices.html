@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Devices</h2>
+<table>
+  <thead><tr><th>Device</th><th>MAC</th><th>IP</th><th>Status</th><th>Last Seen</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for device in devices %}
+    <tr>
+      <td>{{ device.name }}</td>
+      <td>{{ device.mac }}</td>
+      <td>{{ device.current_ip or "no IP" }}</td>
+      <td>{{ "enabled" if device.enabled else "disabled" }}</td>
+      <td>{{ device.last_seen or "never" }}</td>
+      <td>
+        <form method="post" class="inline">
+          <input type="hidden" name="action" value="toggle">
+          <input type="hidden" name="device_id" value="{{ device.id }}">
+          <input type="hidden" name="enabled" value="{{ '0' if device.enabled else '1' }}">
+          <button type="submit">{{ "Disable" if device.enabled else "Enable" }}</button>
+        </form>
+        <form method="post" class="inline">
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="device_id" value="{{ device.id }}">
+          <button type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No devices registered yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h3>Register a device</h3>
+<form method="post">
+  <input type="hidden" name="action" value="add">
+  <label>Name <input type="text" name="name" required></label>
+  <label>MAC <input type="text" name="mac" placeholder="AA:BB:CC:11:22:33" required></label>
+  <label>IP (optional) <input type="text" name="ip"></label>
+  <label>Description <input type="text" name="description"></label>
+  <button type="submit">Add device</button>
+</form>
+<p>New devices are registered with monitoring disabled; enable them explicitly above.</p>
+{% endblock %}
