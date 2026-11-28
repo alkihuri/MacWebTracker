@@ -1,1 +1,50 @@
-# MacWebTracker
+# Mac Web Tracker
+
+Mac Web Tracker is intended to record DNS **domain metadata only** for devices
+that have been explicitly registered and enabled by the network owner. A DNS
+query is not proof that a person opened or viewed a website. The application
+must not capture packet payloads, full URLs, passwords, or page contents.
+
+## Architecture proposal
+
+The Windows 10 MVP is a single local Python process split into small modules:
+
+- A DNS UDP/TCP forwarder receives DNS messages, applies a concurrency limit,
+  forwards the original message to a configured upstream resolver, and relays
+  the response. It listens only on a trusted LAN address; its default should be
+  loopback until the owner configures and explicitly opens LAN access.
+- An event processor extracts only the question name/type and response status.
+  Client IPs are matched against an explicit device allowlist. Unknown or
+  disabled devices are never added automatically.
+- A SQLite store uses WAL, parameterized statements, short-lived connections,
+  indexes, raw-event retention, and per-device/domain aggregates.
+- A loopback-only Flask dashboard can manage devices and inspect events.
+  LAN dashboard access, if added, must require authentication.
+- CSV export and Windows Task Scheduler scripts are separate deployment
+  components. They must not change router or Windows network settings
+  automatically.
+
+The router must be configured manually, if it supports advertising a custom DNS
+server. First verify the netbook's actual IP/MAC and that the chosen static or
+reserved address is unused. Do not use `192.168.15.20` (reserved for another
+device). Test DNS redirection with one consented device and keep a fallback DNS
+configuration for when the netbook is offline.
+
+DNS-over-HTTPS, DNS-over-TLS, VPNs, Private Relay, Android Private DNS, client
+caches, and randomized MAC addresses limit visibility. This project will not
+try to bypass these protections. No observed query does not mean no browsing;
+an observed query does not confirm a visit.
+
+## Current implementation
+
+The repository currently contains the Phase 1 foundation: device allowlisting,
+domain validation, SQLite event persistence, and a focused standard-library
+test suite. DNS forwarding, dashboard, CSV exports, Windows startup scripts,
+and router setup remain follow-on work; this foundation does not claim to be a
+complete tracker or a running DNS service.
+
+Python 3.11+ is required. Run the tests from the repository root:
+
+```console
+python -m unittest discover -s tests -v
+```
