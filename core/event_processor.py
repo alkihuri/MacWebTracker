@@ -52,7 +52,7 @@ class EventProcessor:
     ) -> int | None:
         """Store a DNS metadata event, or return None for an unapproved client."""
         try:
-            ipaddress.ip_address(client_ip)
+            normalized_ip = str(ipaddress.ip_address(client_ip))
             normalized_domain = normalize_domain(domain)
         except ValueError:
             return None
@@ -64,11 +64,16 @@ class EventProcessor:
 
         normalized_type = query_type.strip().upper()
         normalized_status = response_status.strip().lower()
-        if not normalized_type or not normalized_status:
+        if (
+            not normalized_type
+            or len(normalized_type) > 16
+            or not normalized_status
+            or len(normalized_status) > 32
+        ):
             return None
 
         return self.storage.record_event(
-            client_ip,
+            normalized_ip,
             normalized_domain,
             normalized_type,
             normalized_status,

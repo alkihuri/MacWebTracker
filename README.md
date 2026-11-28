@@ -48,3 +48,16 @@ Python 3.11+ is required. Run the tests from the repository root:
 ```console
 python -m unittest discover -s tests -v
 ```
+
+Initialize the database and register consented devices with the CLI:
+
+```console
+python main.py init-db
+python main.py add-device "Test phone" AA:BB:CC:11:22:33 --ip 192.168.15.30
+python main.py list-devices
+python main.py enable 1
+```
+
+Newly registered devices are disabled until explicitly enabled. The CLI writes
+rotating operational logs to `logs/system.log`; it does not place DNS names,
+device addresses, or packet data in those logs.

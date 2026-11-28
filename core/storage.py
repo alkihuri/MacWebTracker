@@ -68,6 +68,8 @@ class Storage:
                     ON dns_events(device_id);
                 CREATE INDEX IF NOT EXISTS idx_dns_events_domain
                     ON dns_events(domain);
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_current_ip
+                    ON devices(current_ip) WHERE current_ip IS NOT NULL;
                 CREATE INDEX IF NOT EXISTS idx_domain_stats_device
                     ON domain_stats(device_id);
                 CREATE INDEX IF NOT EXISTS idx_domain_stats_domain

@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,11 @@ class FoundationTests(unittest.TestCase):
             self.devices.register("Bad", "not-a-mac", "192.168.1.2")
         with self.assertRaises(ValueError):
             self.devices.register("Bad", "AA:BB:CC:DD:EE:FF", "not-an-ip")
+
+    def test_device_ip_cannot_be_ambiguous(self) -> None:
+        self.devices.register("Phone", "AA:BB:CC:DD:EE:FF", "192.168.1.5")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.devices.register("Tablet", "11:22:33:44:55:66", "192.168.1.5")
 
 
 if __name__ == "__main__":
