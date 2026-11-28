@@ -1,7 +1,7 @@
 network:
-  listen_ip: "127.0.0.1"
+  listen_ip: "192.168.15.29"
   dns_port: 53
-  subnet: "127.0.0.1/32"
+  subnet: "192.168.15.0/24"
 
 dns:
   upstream: "1.1.1.1"
@@ -22,5 +22,5 @@ logging:
   directory: "logs"
 
 dashboard:
-  host: "127.0.0.1"
+  host: "0.0.0.0"
   port: 5000

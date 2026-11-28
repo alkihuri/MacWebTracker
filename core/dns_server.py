@@ -67,7 +67,7 @@ class _QueryHandlerMixin:
         if server.trusted_network is not None and ipaddress.ip_address(
             client_ip
         ) not in server.trusted_network:
-            logger.warning("Rejected query from untrusted client")
+            logger.warning("Rejected query from untrusted client" + client_ip)
             return _build_error_reply(data, RCODE.REFUSED)
 
         if not server.request_slots.acquire(blocking=False):
