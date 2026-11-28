@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mac Web Tracker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Mac Web Tracker</h1>
+    {% if session.authenticated %}
+    <nav>
+      <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+      <a href="{{ url_for('dashboard.devices') }}">Devices</a>
+      <a href="{{ url_for('dashboard.domains') }}">Domains</a>
+      <a href="{{ url_for('dashboard.analytics') }}">Analytics</a>
+      <form method="post" action="{{ url_for('dashboard.logout') }}" class="inline">
+        <button type="submit">Log out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <ul class="flash">
+      {% for message in messages %}
+        <li>{{ message }}</li>
+      {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <p>DNS lookups indicate domain resolution requests, not confirmed page
+    visits. Devices using DNS-over-HTTPS/TLS, VPNs, or Private Relay are not
+    observable here.</p>
+  </footer>
+</body>
+</html>

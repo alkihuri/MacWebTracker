@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Domains</h2>
+<form method="get">
+  <label>Device
+    <select name="device_id">
+      <option value="">All</option>
+      {% for device in devices %}
+        <option value="{{ device.id }}" {% if device.id == selected_device_id %}selected{% endif %}>{{ device.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Domain contains <input type="text" name="domain" value="{{ domain_filter }}"></label>
+  <button type="submit">Filter</button>
+</form>
+<table>
+  <thead><tr><th>Domain</th><th>Requests</th><th>First Seen</th><th>Last Seen</th></tr></thead>
+  <tbody>
+  {% for row in domains %}
+    <tr>
+      <td>{{ row.domain }}</td>
+      <td>{{ row.requests }}</td>
+      <td>{{ row.first_seen }}</td>
+      <td>{{ row.last_seen }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No domain activity recorded yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

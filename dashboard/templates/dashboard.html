@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Overview</h2>
+<section class="cards">
+  <div class="card"><strong>{{ summary.enabled_devices }}</strong><span>Monitored devices</span></div>
+  <div class="card"><strong>{{ summary.events_today }}</strong><span>DNS requests today</span></div>
+  <div class="card"><strong>{{ summary.unique_domains_today }}</strong><span>Unique domains today</span></div>
+</section>
+
+<h3>Recent DNS events</h3>
+<table>
+  <thead><tr><th>Timestamp</th><th>Device</th><th>IP</th><th>Domain</th><th>Type</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for event in recent_events %}
+    <tr>
+      <td>{{ event.timestamp }}</td>
+      <td>{{ event.device_name }}</td>
+      <td>{{ event.client_ip }}</td>
+      <td>{{ event.domain }}</td>
+      <td>{{ event.query_type }}</td>
+      <td>{{ event.response_status }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No events recorded yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p><a href="{{ url_for('dashboard.export', kind='today') }}">Export today's CSV</a> |
+   <a href="{{ url_for('dashboard.export', kind='week') }}">Export this week's CSV</a> |
+   <a href="{{ url_for('dashboard.export', kind='all') }}">Export full log CSV</a></p>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Analytics</h2>
+
+<h3>DNS requests by hour</h3>
+<table>
+  <thead><tr><th>Hour</th><th>Requests</th></tr></thead>
+  <tbody>
+  {% for row in hourly_counts %}
+    <tr><td>{{ row.hour }}</td><td>{{ row.count }}</td></tr>
+  {% else %}
+    <tr><td colspan="2">No data in the selected window.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h3>Top domains</h3>
+<table>
+  <thead><tr><th>Domain</th><th>Requests</th></tr></thead>
+  <tbody>
+  {% for row in top_domains %}
+    <tr><td>{{ row.domain }}</td><td>{{ row.requests }}</td></tr>
+  {% else %}
+    <tr><td colspan="2">No domain activity recorded yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h3>Device activity</h3>
+<table>
+  <thead><tr><th>Device</th><th>Requests</th></tr></thead>
+  <tbody>
+  {% for row in device_activity %}
+    <tr><td>{{ row.name }}</td><td>{{ row.requests }}</td></tr>
+  {% else %}
+    <tr><td colspan="2">No devices registered yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
