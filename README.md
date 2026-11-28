@@ -37,11 +37,15 @@ an observed query does not confirm a visit.
 
 ## Current implementation
 
-The repository currently contains the Phase 1 foundation: device allowlisting,
-domain validation, SQLite event persistence, and a focused standard-library
-test suite. DNS forwarding, dashboard, CSV exports, Windows startup scripts,
-and router setup remain follow-on work; this foundation does not claim to be a
-complete tracker or a running DNS service.
+The repository contains the Phase 1 foundation (device allowlisting, domain
+validation, SQLite event persistence) and the Phase 2 DNS engine: a UDP/TCP
+DNS forwarder (`core/dns_server.py`, `core/dns_forwarder.py`) that relays
+queries to a configurable upstream resolver, applies a bounded/TTL answer
+cache (`core/dns_cache.py`), limits concurrent in-flight requests, answers
+`REFUSED` to clients outside the configured trusted subnet (never an open
+resolver), and only records DNS metadata for devices that are registered and
+explicitly enabled. The dashboard, CSV export, Windows startup scripts, and
+router setup remain follow-on work; this is not yet a complete tracker.
 
 Python 3.11+ is required. Run the tests from the repository root:
 
@@ -61,3 +65,17 @@ python main.py enable 1
 Newly registered devices are disabled until explicitly enabled. The CLI writes
 rotating operational logs to `logs/system.log`; it does not place DNS names,
 device addresses, or packet data in those logs.
+
+Install dependencies and run the DNS forwarder/server using `config.yaml`
+(edit `network.listen_ip`, `network.subnet`, and `network.dns_port` before
+exposing it beyond loopback; binding port 53 needs administrator/root
+privileges):
+
+```console
+pip install -r requirements.txt
+python main.py --config config.yaml serve-dns
+```
+
+Press Ctrl+C for a graceful shutdown. The server only answers clients inside
+`network.subnet`; everyone else receives `REFUSED`, so it is never an open
+resolver.

@@ -1,0 +1,19 @@
+network:
+  listen_ip: "127.0.0.1"
+  dns_port: 53
+  subnet: "127.0.0.1/32"
+
+dns:
+  upstream: "1.1.1.1"
+  upstream_port: 53
+  timeout: 4
+  max_concurrent_requests: 50
+  cache_enabled: true
+  cache_ttl: 60
+  cache_size: 512
+
+storage:
+  database: "data/tracker.db"
+
+logging:
+  directory: "logs"
